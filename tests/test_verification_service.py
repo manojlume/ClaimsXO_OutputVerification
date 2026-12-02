@@ -187,6 +187,67 @@ def test_non_empty_ignore_txt_does_not_auto_pass(tmp_path: Path) -> None:
     assert rows[0].status == VerificationStatus.NOT_VERIFIED
 
 
+def test_manual_verification_marker_on_expected_current_is_not_verified(
+    tmp_path: Path,
+) -> None:
+    expected = tmp_path / "expected"
+    actual = tmp_path / "actual"
+    _touch(expected / "s1" / "current" / "manualverificationrequired.txt", "")
+    _touch(
+        expected / "s1" / "current" / "LH1" / "GDI_LH1_20260730110000.xml",
+        "<Root>A</Root>",
+    )
+    _touch(
+        actual / "s1" / "current" / "LH1" / "GDI_LH1_20260730120000.xml",
+        "<Root>B</Root>",
+    )
+
+    rows, exit_code = VerificationService(_config(tmp_path, expected, actual)).run()
+    assert exit_code == ExitCode.SUCCESS
+    assert len(rows) == 1
+    assert rows[0].status == VerificationStatus.NOT_VERIFIED
+    assert rows[0].run_type == "current"
+    assert rows[0].expected_file == "manualverificationrequired.txt"
+    assert rows[0].issue == "Manual verification required"
+
+
+def test_manual_verification_marker_non_empty_still_not_verified(tmp_path: Path) -> None:
+    expected = tmp_path / "expected"
+    actual = tmp_path / "actual"
+    _touch(
+        expected / "s1" / "current" / "ManualVerificationRequired.txt",
+        "please review LH1",
+    )
+    (actual / "s1" / "current").mkdir(parents=True)
+
+    rows, exit_code = VerificationService(_config(tmp_path, expected, actual)).run()
+    assert exit_code == ExitCode.SUCCESS
+    assert len(rows) == 1
+    assert rows[0].status == VerificationStatus.NOT_VERIFIED
+    assert rows[0].issue == "Manual verification required"
+
+
+def test_manual_verification_marker_does_not_affect_pre(tmp_path: Path) -> None:
+    expected = tmp_path / "expected"
+    actual = tmp_path / "actual"
+    xml = "<Root><Item>A</Item></Root>"
+    _touch(expected / "s1" / "current" / "manualverificationrequired.txt", "")
+    _touch(expected / "s1" / "current" / "LH1" / "GDI_LH1_20260730110000.xml", xml)
+    _touch(actual / "s1" / "current" / "LH1" / "GDI_LH1_20260730120000.xml", xml)
+    _touch(expected / "s1" / "pre" / "LH1" / "GDI_LH1_20260730110001.xml", xml)
+    _touch(actual / "s1" / "pre" / "LH1" / "GDI_LH1_20260730120001.xml", xml)
+
+    rows, exit_code = VerificationService(
+        _config(tmp_path, expected, actual, run_folders="current, pre")
+    ).run()
+    assert exit_code == ExitCode.SUCCESS
+    assert len(rows) == 2
+    by_run = {row.run_type: row for row in rows}
+    assert by_run["current"].status == VerificationStatus.NOT_VERIFIED
+    assert by_run["current"].issue == "Manual verification required"
+    assert by_run["pre"].status == VerificationStatus.PASSED
+
+
 def test_expected_file_missing(tmp_path: Path) -> None:
     expected = tmp_path / "expected"
     actual = tmp_path / "actual"

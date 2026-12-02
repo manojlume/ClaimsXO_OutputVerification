@@ -8,6 +8,7 @@ from pathlib import Path
 from output_verifier.constants import (
     DEFAULT_RUN_FOLDERS,
     IGNORE_MARKER_FILENAME,
+    MANUAL_VERIFICATION_MARKER_FILENAME,
     OUTPUT_TYPE_CANONICAL,
     SUPPORTED_RUN_FOLDERS,
     OutputType,
@@ -44,6 +45,27 @@ def has_empty_ignore_marker(folder: Path | None) -> bool:
             return content == ""
     except OSError as error:
         LOGGER.error("Unable to read folder for ignore marker %s: %s", folder, error)
+    return False
+
+
+def has_manual_verification_marker(folder: Path | None) -> bool:
+    """
+    Return True when folder directly contains manualverificationrequired.txt.
+
+    Content may be empty or non-empty; presence of the filename is enough.
+    """
+    if folder is None or not folder.is_dir():
+        return False
+    try:
+        for entry in folder.iterdir():
+            if entry.is_file() and entry.name.lower() == MANUAL_VERIFICATION_MARKER_FILENAME:
+                return True
+    except OSError as error:
+        LOGGER.error(
+            "Unable to read folder for manual verification marker %s: %s",
+            folder,
+            error,
+        )
     return False
 
 

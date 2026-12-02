@@ -14,13 +14,20 @@ from output_verifier.constants import (
     ExitCode,
     FileFormat,
     IGNORE_MARKER_FILENAME,
+    MANUAL_VERIFICATION_ISSUE,
+    MANUAL_VERIFICATION_MARKER_FILENAME,
     OutputType,
     RunType,
     VerificationStatus,
     get_solution_profile,
 )
 from output_verifier.file_matcher import match_files_for_output
-from output_verifier.folder_discovery import build_scenario_inventory, has_empty_ignore_marker
+from output_verifier.folder_discovery import (
+    build_scenario_inventory,
+    discover_run_locations,
+    has_empty_ignore_marker,
+    has_manual_verification_marker,
+)
 from output_verifier.models import (
     ComparisonOptions,
     ComparisonResult,
@@ -64,9 +71,34 @@ class VerificationService:
         )
         LOGGER.info("Scenario discovery count: %s", len(inventory))
 
+        manual_scenarios = self._manual_verification_scenarios()
+        if manual_scenarios:
+            LOGGER.info(
+                "Manual verification required for %s current scenario(s): %s",
+                len(manual_scenarios),
+                ", ".join(sorted(manual_scenarios)),
+            )
+
         detail_rows: list[ReportRow] = []
         for discovered in inventory:
+            if self._is_manual_verification_current(discovered, manual_scenarios):
+                continue
             detail_rows.extend(self._verify_discovered_output(discovered))
+
+        for scenario_path in sorted(manual_scenarios, key=str.lower):
+            detail_rows.append(
+                ReportRow(
+                    solution_type=self._config.solution_type.value,
+                    verification_type=self._config.tpa_id.value,
+                    scenario=scenario_path,
+                    run_type=RunType.CURRENT.value,
+                    output_type="",
+                    expected_file=MANUAL_VERIFICATION_MARKER_FILENAME,
+                    actual_file="",
+                    status=VerificationStatus.NOT_VERIFIED,
+                    issue=MANUAL_VERIFICATION_ISSUE,
+                )
+            )
 
         report_rows = self._aggregate_run_folder_rows(detail_rows)
         has_failures = any(row.status == VerificationStatus.FAILED for row in report_rows)
@@ -80,6 +112,32 @@ class VerificationService:
             exit_code.value,
         )
         return report_rows, exit_code
+
+    def _manual_verification_scenarios(self) -> set[str]:
+        """Return scenario paths whose Expected current folder has the marker file."""
+        expected_runs = discover_run_locations(
+            self._config.expected_parent_folder,
+            self._config.run_folders,
+        )
+        scenarios: set[str] = set()
+        for (scenario_path, run_type), folder in expected_runs.items():
+            if run_type != RunType.CURRENT.value:
+                continue
+            if has_manual_verification_marker(folder):
+                scenarios.add(scenario_path)
+        return scenarios
+
+    @staticmethod
+    def _is_manual_verification_current(
+        discovered: DiscoveredOutput,
+        manual_scenarios: set[str],
+    ) -> bool:
+        """True when this inventory item belongs to a current/hold row under a marker scenario."""
+        if discovered.scenario_key.scenario_path not in manual_scenarios:
+            return False
+        return VerificationService._effective_run_type(
+            discovered.scenario_key.run_type
+        ) == RunType.CURRENT.value
 
     def _verify_discovered_output(self, discovered: DiscoveredOutput) -> list[ReportRow]:
         scenario_key = discovered.scenario_key

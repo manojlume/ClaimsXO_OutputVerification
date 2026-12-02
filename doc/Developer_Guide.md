@@ -289,6 +289,7 @@ If extension is supported but pattern is invalid → Failed with
 | Both sides have no supported files | NotVerified | No files available for verification |
 | Expected has empty `ignore.txt` and Actual has no output files | Passed | Output ignored via empty ignore.txt (no Actual files) |
 | Expected has empty `ignore.txt` and Actual has output file(s) | Failed | Expected empty ignore.txt but Actual folder contains file(s): … |
+| Expected `current\` contains `manualverificationrequired.txt` (any content) | NotVerified | Manual verification required |
 | Expected file missing | Failed | Expected file missing |
 | Unexpected actual file | Failed | Unexpected actual file |
 | File count mismatch | Failed | File count mismatch. Expected: X, Actual: Y |

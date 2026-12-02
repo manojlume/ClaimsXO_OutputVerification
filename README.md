@@ -131,6 +131,7 @@ Discovery rules:
 - Only read files directly under those output folders
 - Ignore unsupported extensions (ClaimsXO GDI: `.xml`/`.csv`/`.mbi`; ClaimsXO HSAB: `.xml`/`.csv`/`.mbi`/`.txt`; EnrollmentXO: `.mbi`/`.txt`/`.csv`)
 - If Expected contains an empty `ignore.txt` (name case-insensitive) and Actual has no output files, that output is marked **Passed**. If Actual has any output files, it is marked **Failed**
+- If Expected `current\` directly contains `manualverificationrequired.txt` (any content, name case-insensitive), that Scenario + `current` row is marked **NotVerified** with issue `Manual verification required` (other files under `current` are not compared)
 
 ## YAML configuration
 
